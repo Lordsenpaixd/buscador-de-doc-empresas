@@ -4,7 +4,7 @@
 
 ```
 ┌──────────────────────────── Navegador (React / Next.js App Router) ────────────────────────────┐
-│  /  (busca CNPJ)  ──►  /empresa/[cnpj]  (Server Component: consulta cadastro com cache)        │
+│  /  (busca CNPJ)  ──►  /empresa?cnpj=…  (client-api: API Routes ou navegador, c/ cache)        │
 │                              │                                                                  │
 │                              ▼                                                                  │
 │                    EmpresaDashboard (Client)                                                    │
