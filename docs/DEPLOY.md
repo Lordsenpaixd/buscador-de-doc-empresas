@@ -18,6 +18,11 @@ Opções de hospedagem:
 
 ## Vercel
 
+> **Já configurado:** projeto `doclicita` em https://doclicita-sigma.vercel.app, ligado ao GitHub.
+> Todo push na branch `claude/keen-franklin-5me251` publica em produção automaticamente; as outras branches viram previews.
+
+Para configurar do zero em outra conta:
+
 1. Acesse <https://vercel.com/new> e importe o repositório `Lordsenpaixd/buscador-de-doc-empresas`.
 2. O framework (Next.js) é detectado sozinho. Não mude os comandos.
 3. Em **Environment Variables**, adicione as chaves que tiver (todas opcionais, veja a tabela no fim).
