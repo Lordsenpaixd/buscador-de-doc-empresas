@@ -1,4 +1,4 @@
-import { fetchJson, HttpError } from "@/lib/http";
+import { fetchJson, fetchJsonp, HttpError, IS_BROWSER } from "@/lib/http";
 import type { Empresa } from "@/lib/types";
 import { buildSocio, nullIfEmpty, onlyDigits, toISODate, toUF } from "./normalize";
 
@@ -34,10 +34,10 @@ interface ReceitaWsCnpj {
 }
 
 export async function fetchReceitaWs(cnpj: string): Promise<Empresa> {
-  const raw = await fetchJson<ReceitaWsCnpj>(`https://receitaws.com.br/v1/cnpj/${cnpj}`, {
-    timeoutMs: 10_000,
-    retries: 0,
-  });
+  const url = `https://receitaws.com.br/v1/cnpj/${cnpj}`;
+  const raw = IS_BROWSER
+    ? await fetchJsonp<ReceitaWsCnpj>(url) // sem CORS: JSONP no modo estático
+    : await fetchJson<ReceitaWsCnpj>(url, { timeoutMs: 10_000, retries: 0 });
   if (raw.status === "ERROR") {
     throw new HttpError(raw.message ?? "CNPJ não encontrado na ReceitaWS", 404, "receitaws.com.br");
   }

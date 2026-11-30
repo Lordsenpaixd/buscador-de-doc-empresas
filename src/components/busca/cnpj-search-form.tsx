@@ -45,7 +45,7 @@ export function CnpjSearchForm({ autoFocus, defaultValue = "" }: { autoFocus?: b
     if (cnpj.length !== 14) return setError("O CNPJ deve ter 14 caracteres.");
     if (!isValidCnpj(cnpj)) return setError("CNPJ inválido — confira os dígitos verificadores.");
     setError(null);
-    startTransition(() => router.push(`/empresa/${cnpj}`));
+    startTransition(() => router.push(`/empresa/?cnpj=${cnpj}`));
   }
 
   return (

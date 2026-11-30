@@ -10,7 +10,7 @@ import { consultarEmpresa } from "@/lib/services/cnpj";
  */
 export const maxDuration = 120;
 
-export async function GET(_req: Request, ctx: RouteContext<"/api/certidoes/[cnpj]">) {
+export async function GET(_req: Request, ctx: { params: Promise<{ cnpj: string }> }) {
   const parsed = parseCnpjParam((await ctx.params).cnpj);
   if ("error" in parsed) return parsed.error;
   try {

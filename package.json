@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "build:pages": "GITHUB_PAGES=true next build && touch out/.nojekyll"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.17",

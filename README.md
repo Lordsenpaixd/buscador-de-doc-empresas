@@ -19,8 +19,18 @@ npm install
 cp .env.example .env.local   # opcional — tudo funciona sem chaves
 npm run dev                  # http://localhost:3000
 npm test                     # testes unitários
-npm run build
+npm run build         # versão com servidor (API Routes + cache)
+npm run build:pages   # export estático em ./out (GitHub Pages)
 ```
+
+## Versão online (GitHub Pages)
+
+O workflow `.github/workflows/pages.yml` gera um **build estático** (`npm run build:pages`) e publica em
+`https://<usuario>.github.io/buscador-de-doc-empresas/` a cada push.
+
+> Configuração necessária (uma vez): **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+No Pages não existe servidor, então as APIs públicas (BrasilAPI, ReceitaWS via JSONP, CNPJ.ws e a certidão do TCU) são chamadas direto do navegador, com cache em `localStorage`. As chaves secretas (Portal da Transparência, InfoSimples, Serpro) **não** são usadas nesse modo. Por isso as certidões aparecem como links oficiais, e CEIS/CNEP vêm da certidão consolidada do TCU. Para tudo automático, publique a versão com servidor (`npm run build && npm start`, Vercel, Render etc.).
 
 ## Variáveis de ambiente (todas opcionais)
 

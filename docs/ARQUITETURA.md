@@ -27,14 +27,24 @@
 └─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+### Modos de implantação
+
+| | Servidor (`npm run build`) | Estático / GitHub Pages (`npm run build:pages`) |
+|---|---|---|
+| Consultas | API Routes `/api/*` + cache memória/Redis | Navegador → APIs públicas, cache em `localStorage` |
+| ReceitaWS (fallback) | fetch | JSONP (a API não libera CORS) |
+| CEIS/CNEP | Portal da Transparência (chave) ou TCU | TCU (certidão consolidada) |
+| Certidões CND/FGTS/CNDT | Serpro / InfoSimples ou links | Links oficiais por UF |
+
+A troca é feita em `src/lib/client-api.ts`. Os núcleos `services/*/core.ts` não têm dependência de servidor e rodam nos dois modos. Os `route.ts` ficam fora do export estático via `pageExtensions`.
+
 ## 2. Estrutura de pastas
 
 ```
 src/
 ├─ app/
 │  ├─ page.tsx                         # Busca por CNPJ (landing)
-│  ├─ empresa/[cnpj]/page.tsx          # Dashboard (server: valida CNPJ + consulta cadastro)
-│  ├─ empresa/[cnpj]/loading.tsx       # Skeleton
+│  ├─ empresa/page.tsx                 # Dashboard: /empresa?cnpj=… (funciona no export estático)
 │  └─ api/
 │     ├─ cnpj/[cnpj]/route.ts          # GET cadastro + QSA + IE
 │     ├─ sancoes/[cnpj]/route.ts       # GET CEIS, CNEP, TCU, CNJ, CADIN
@@ -74,7 +84,7 @@ tests/                                 # node:test via tsx
 ## 3. Fluxo de dados
 
 1. Usuário digita o CNPJ → validação local de DV (numérico e alfanumérico).
-2. `/empresa/[cnpj]` (Server Component) chama `consultarEmpresa()` → cache → BrasilAPI → fallback ReceitaWS → enriquece IE (CNPJ.ws, best-effort 4s).
+2. `/empresa?cnpj=` chama `obterEmpresa()` (client-api) → `/api/cnpj` (servidor, com cache) ou direto no navegador → BrasilAPI → fallback ReceitaWS → enriquece IE (CNPJ.ws, best-effort 4s).
 3. O cliente renderiza o dashboard imediatamente e dispara em paralelo `/api/sancoes` e `/api/certidoes`; itens aparecem como "Consultando…" até a resposta.
 4. `montarChecklist()` combina: resultado de API (prevalece quando conclusivo; IRREGULAR nunca é mascarado por upload) → upload com validade → link oficial → pendente.
 5. Geradores (PDF) e o ZIP rodam 100% no navegador — nenhum documento da empresa trafega para o servidor no MVP.

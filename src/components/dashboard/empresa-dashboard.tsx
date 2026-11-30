@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { montarChecklist, resumoChecklist } from "@/lib/domain/checklist";
 import type { Finalidade } from "@/lib/domain/documentos";
 import type { ResultadoIndices } from "@/lib/domain/indices";
+import { MODO_ESTATICO, obterCertidoes, obterSancoes } from "@/lib/client-api";
 import { downloadBlob } from "@/lib/download";
 import { gravarPreferencia, lerPreferencia, listarUploads, removerUpload, type DocumentoUpload } from "@/lib/storage/uploads";
 import type { Empresa, ResultadoConsulta } from "@/lib/types";
@@ -23,15 +24,6 @@ import { RenovacaoPanel } from "./renovacao-panel";
 interface Props {
   empresa: Empresa;
   consultadoEm: string;
-}
-
-type ApiResult = { data: ResultadoConsulta[]; provedores?: string[] };
-
-async function getJson(url: string): Promise<ApiResult> {
-  const r = await fetch(url);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);
-  return body;
 }
 
 const FINALIDADES: { id: Finalidade; label: string }[] = [
@@ -57,10 +49,10 @@ export function EmpresaDashboard({ empresa, consultadoEm }: Props) {
   const [prefsCarregadas, setPrefsCarregadas] = useState(false);
 
   // ── Consultas às APIs (paralelas e independentes) ──
-  const consultar = useCallback(async () => {
+  const consultar = useCallback(async (forcar = false) => {
     setCarregando(true);
     setErros([]);
-    const [s, c] = await Promise.allSettled([getJson(`/api/sancoes/${cnpj}`), getJson(`/api/certidoes/${cnpj}`)]);
+    const [s, c] = await Promise.allSettled([obterSancoes(cnpj, forcar), obterCertidoes(empresa)]);
     if (s.status === "fulfilled") setSancoes(s.value.data);
     if (c.status === "fulfilled") {
       setCertidoes(c.value.data);
@@ -70,7 +62,7 @@ export function EmpresaDashboard({ empresa, consultadoEm }: Props) {
       [s, c].flatMap((r, i) => (r.status === "rejected" ? [`${i === 0 ? "Sanções" : "Certidões"}: ${(r.reason as Error).message}`] : [])),
     );
     setCarregando(false);
-  }, [cnpj]);
+  }, [cnpj, empresa]);
 
   useEffect(() => {
     consultar();
@@ -143,7 +135,7 @@ export function EmpresaDashboard({ empresa, consultadoEm }: Props) {
         resumo={resumo}
         onDossie={gerarDossie}
         gerandoDossie={gerandoDossie}
-        onRecarregar={consultar}
+        onRecarregar={() => consultar(true)}
       />
 
       {empresa.situacaoCadastral.toUpperCase() !== "ATIVA" && (
@@ -193,7 +185,13 @@ export function EmpresaDashboard({ empresa, consultadoEm }: Props) {
         </div>
 
         <TabsContent value="checklist" className="space-y-3">
-          {!carregando && provedores.length === 0 && (
+          {MODO_ESTATICO && (
+            <p className="text-xs text-muted-foreground">
+              Versão estática (GitHub Pages): as consultas são feitas direto do seu navegador às APIs públicas e os documentos anexados
+              ficam somente neste navegador. Certidões com chave comercial exigem a versão com servidor.
+            </p>
+          )}
+          {!MODO_ESTATICO && !carregando && provedores.length === 0 && (
             <p className="text-xs text-muted-foreground">
               Sem chave InfoSimples/Serpro configurada: CND Federal, FGTS, CNDT e CND Estadual aparecem como <em>Indisponível via API</em> com
               link direto para emissão no portal oficial (configure em <code>.env.local</code> para automatizar).

@@ -2,38 +2,20 @@ import { withCache, TTL, type Cached } from "@/lib/cache";
 import { DOCUMENTOS_POR_ID } from "@/lib/domain/documentos";
 import type { Empresa, ResultadoConsulta } from "@/lib/types";
 import { InfoSimplesProvider } from "./infosimples";
+import { CERTIDOES, fallbackLink, MOTIVO_SEM_PROVEDOR } from "./links";
 import { SerproProvider } from "./serpro";
 import type { CertidaoId, CertidaoProvider } from "./types";
 
 export type { CertidaoId } from "./types";
-
-export const CERTIDOES: CertidaoId[] = ["cnd_federal", "cnd_estadual", "crf_fgts", "cndt"];
+export { CERTIDOES } from "./links";
 
 /** Ordem de preferência dos provedores comerciais. */
 const PROVIDERS: CertidaoProvider[] = [new SerproProvider(), new InfoSimplesProvider()];
 
-/**
- * Fallback inteligente: sem chave comercial (ou se o provedor falhar),
- * devolve status INDISPONIVEL + link direto e parametrizado para o portal
- * oficial (PGFN, Caixa, TST, SEFAZ da UF da sede detectada pelo CNPJ).
- */
-function fallbackLink(id: CertidaoId, empresa: Empresa, motivo: string): ResultadoConsulta {
-  const doc = DOCUMENTOS_POR_ID[id];
-  const obs = doc.observacao?.(empresa);
-  return {
-    documentoId: id,
-    status: "INDISPONIVEL",
-    resumo: obs ? `${motivo} ${obs}` : motivo,
-    fonte: "Link oficial",
-    consultadoEm: new Date().toISOString(),
-    linkEmissao: doc.link?.(empresa),
-  };
-}
-
 async function consultarUma(id: CertidaoId, empresa: Empresa): Promise<ResultadoConsulta> {
   const candidatos = PROVIDERS.filter((p) => p.isConfigurado() && p.suporta(id, empresa));
   if (candidatos.length === 0) {
-    return fallbackLink(id, empresa, "Portal exige CAPTCHA/certificado: emita pelo link e anexe o PDF.");
+    return fallbackLink(id, empresa, MOTIVO_SEM_PROVEDOR);
   }
   for (const p of candidatos) {
     try {
