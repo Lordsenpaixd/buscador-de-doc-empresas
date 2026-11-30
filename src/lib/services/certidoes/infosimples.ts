@@ -83,7 +83,7 @@ export class InfoSimplesProvider implements CertidaoProvider {
       method: "POST",
       body,
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      timeoutMs: 60_000, // certidões podem demorar (portais lentos)
+      timeoutMs: 50_000, // certidões podem demorar; cabe no maxDuration de 60s da rota
       retries: 0,
     });
 

@@ -23,6 +23,13 @@ npm run build         # versão com servidor (API Routes + cache)
 npm run build:pages   # export estático em ./out (GitHub Pages)
 ```
 
+## Deploy da versão com servidor
+
+[![Deploy na Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FLordsenpaixd%2Fbuscador-de-doc-empresas&project-name=doclicita)
+[![Deploy no Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Lordsenpaixd/buscador-de-doc-empresas)
+
+Também roda com Docker: `docker compose up -d --build` sobe o app e um Redis. O passo a passo, as variáveis e como ligar o GitHub Pages a esse servidor estão em [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 ## Versão online (GitHub Pages)
 
 O workflow `.github/workflows/pages.yml` gera um **build estático** (`npm run build:pages`) e publica em
@@ -30,7 +37,7 @@ O workflow `.github/workflows/pages.yml` gera um **build estático** (`npm run b
 
 > Configuração necessária (uma vez): **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-No Pages não existe servidor, então as APIs públicas (BrasilAPI, ReceitaWS via JSONP, CNPJ.ws e a certidão do TCU) são chamadas direto do navegador, com cache em `localStorage`. As chaves secretas (Portal da Transparência, InfoSimples, Serpro) **não** são usadas nesse modo. Por isso as certidões aparecem como links oficiais, e CEIS/CNEP vêm da certidão consolidada do TCU. Para tudo automático, publique a versão com servidor (`npm run build && npm start`, Vercel, Render etc.).
+No Pages não existe servidor, então as APIs públicas (BrasilAPI, ReceitaWS via JSONP, CNPJ.ws e a certidão do TCU) são chamadas direto do navegador, com cache em `localStorage`. As chaves secretas (Portal da Transparência, InfoSimples, Serpro) **não** são usadas nesse modo. Por isso as certidões aparecem como links oficiais, e CEIS/CNEP vêm da certidão consolidada do TCU. Para ter tudo automático, publique a versão com servidor e defina a variável `API_URL` no repositório. O Pages passa a usar essa API e, se ela cair, volta para as consultas direto do navegador ([`docs/DEPLOY.md`](docs/DEPLOY.md)).
 
 ## Variáveis de ambiente (todas opcionais)
 
@@ -40,7 +47,8 @@ No Pages não existe servidor, então as APIs públicas (BrasilAPI, ReceitaWS vi
 | `INFOSIMPLES_TOKEN` | CND Federal, CRF FGTS e CNDT automáticos |
 | `INFOSIMPLES_SERVICOS_ESTADUAIS` | JSON `{"SP":"slug-do-servico"}` para a CND estadual |
 | `SERPRO_CONSUMER_KEY` / `SERPRO_CONSUMER_SECRET` | CND Federal via Serpro |
-| `REDIS_URL` | Cache compartilhado (padrão: memória) |
+| `REDIS_URL` | Cache e limite de requisições compartilhados (padrão: memória) |
+| `ALLOWED_ORIGINS` | Origens autorizadas a usar a API via CORS (padrão: o GitHub Pages) |
 
 A arquitetura completa está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) e o modelo de dados em [`prisma/schema.prisma`](prisma/schema.prisma).
 

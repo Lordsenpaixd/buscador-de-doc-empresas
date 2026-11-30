@@ -29,6 +29,9 @@ jobs:
         run: npm run build:pages
         env:
           PAGES_BASE_PATH: /${{ github.event.repository.name }}
+          # Opcional: Settings → Secrets and variables → Actions → Variables → API_URL
+          # (ex.: https://doclicita.onrender.com). Vazio = consultas direto do navegador.
+          NEXT_PUBLIC_API_URL: ${{ vars.API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

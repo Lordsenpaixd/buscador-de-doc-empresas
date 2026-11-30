@@ -1,0 +1,40 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# Dashboard Render → New → Blueprint → selecione este repositório.
+# As chaves marcadas com sync:false são pedidas no momento da criação (deixe em branco se não tiver).
+services:
+  - type: web
+    name: doclicita
+    runtime: node
+    plan: free
+    region: virginia
+    branch: claude/keen-franklin-5me251
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: https://lordsenpaixd.github.io
+      - key: PORTAL_TRANSPARENCIA_API_KEY
+        sync: false
+      - key: INFOSIMPLES_TOKEN
+        sync: false
+      - key: SERPRO_CONSUMER_KEY
+        sync: false
+      - key: SERPRO_CONSUMER_SECRET
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: doclicita-cache
+          property: connectionString
+
+  - type: keyvalue
+    name: doclicita-cache
+    plan: free
+    region: virginia
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []

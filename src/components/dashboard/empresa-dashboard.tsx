@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { montarChecklist, resumoChecklist } from "@/lib/domain/checklist";
 import type { Finalidade } from "@/lib/domain/documentos";
 import type { ResultadoIndices } from "@/lib/domain/indices";
-import { MODO_ESTATICO, obterCertidoes, obterSancoes } from "@/lib/client-api";
+import { API_REMOTA, MODO_ESTATICO, obterCertidoes, obterSancoes } from "@/lib/client-api";
 import { downloadBlob } from "@/lib/download";
 import { gravarPreferencia, lerPreferencia, listarUploads, removerUpload, type DocumentoUpload } from "@/lib/storage/uploads";
 import type { Empresa, ResultadoConsulta } from "@/lib/types";
@@ -185,13 +185,18 @@ export function EmpresaDashboard({ empresa, consultadoEm }: Props) {
         </div>
 
         <TabsContent value="checklist" className="space-y-3">
-          {MODO_ESTATICO && (
+          {MODO_ESTATICO && API_REMOTA && (
+            <p className="text-xs text-muted-foreground">
+              Versão estática conectada à API <code>{new URL(API_REMOTA).host}</code>. Documentos anexados ficam somente neste navegador.
+            </p>
+          )}
+          {MODO_ESTATICO && !API_REMOTA && (
             <p className="text-xs text-muted-foreground">
               Versão estática (GitHub Pages): as consultas são feitas direto do seu navegador às APIs públicas e os documentos anexados
               ficam somente neste navegador. Certidões com chave comercial exigem a versão com servidor.
             </p>
           )}
-          {!MODO_ESTATICO && !carregando && provedores.length === 0 && (
+          {(!MODO_ESTATICO || API_REMOTA) && !carregando && provedores.length === 0 && (
             <p className="text-xs text-muted-foreground">
               Sem chave InfoSimples/Serpro configurada: CND Federal, FGTS, CNDT e CND Estadual aparecem como <em>Indisponível via API</em> com
               link direto para emissão no portal oficial (configure em <code>.env.local</code> para automatizar).

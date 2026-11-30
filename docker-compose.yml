@@ -1,0 +1,21 @@
+# Sobe o DocLicita + Redis (cache e rate limit compartilhados).
+#   cp .env.example .env.local   # preencha as chaves opcionais
+#   docker compose up -d --build  → http://localhost:3000
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    restart: unless-stopped
