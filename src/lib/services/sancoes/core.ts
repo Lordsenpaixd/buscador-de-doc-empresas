@@ -50,6 +50,13 @@ function deCgu(documentoId: "ceis" | "cnep", registros: SancaoRegistro[]): Resul
 
 function deConsolidada(documentoId: string, item: ItemConsolidado | undefined): ResultadoConsulta {
   if (!item) return indisponivel(documentoId, "Item não retornado pela certidão consolidada do TCU");
+  if (item.nadaConsta === null) {
+    return {
+      ...indisponivel(documentoId, `Sistema de origem (${item.fonte}) indisponível no momento — consulte pelo link ou tente mais tarde`),
+      fonte: "TCU — Certidão Consolidada de Pessoa Jurídica",
+      linkEmissao: LINKS[documentoId] ?? item.linkManual ?? undefined,
+    };
+  }
   return {
     documentoId,
     status: item.nadaConsta ? "REGULAR" : "IRREGULAR",
@@ -77,7 +84,7 @@ export async function loadSancoes(cnpj: string): Promise<ResultadoConsulta[]> {
   const resolverCgu = (id: "ceis" | "cnep", r: PromiseSettledResult<SancaoRegistro[]>): ResultadoConsulta => {
     if (r.status === "fulfilled") return deCgu(id, r.value);
     const viaTcu = porFonte(id.toUpperCase() as "CEIS" | "CNEP");
-    if (viaTcu) return deConsolidada(id, viaTcu);
+    if (viaTcu && viaTcu.nadaConsta !== null) return deConsolidada(id, viaTcu);
     return indisponivel(
       id,
       usarCgu ? "Portal da Transparência não respondeu" : "Configure PORTAL_TRANSPARENCIA_API_KEY ou consulte pelo link",

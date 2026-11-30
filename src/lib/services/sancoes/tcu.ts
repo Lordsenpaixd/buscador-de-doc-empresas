@@ -21,6 +21,7 @@ interface CertidaoTcuItem {
   situacao?: string;
   dataHoraEmissao?: string;
   observacao?: string | null;
+  linkConsultaManual?: string;
 }
 
 interface CertidaoTcuResponse {
@@ -35,9 +36,20 @@ export type FonteConsolidada = "TCU" | "CNJ" | "CEIS" | "CNEP";
 
 export interface ItemConsolidado {
   fonte: FonteConsolidada;
-  nadaConsta: boolean;
+  /** null = a fonte estava fora do ar (ex.: "SISTEMA_INDISPONIVEL") */
+  nadaConsta: boolean | null;
   descricao: string;
   emitidaEm: string | null;
+  linkManual: string | null;
+}
+
+/** "30/11/2026 16:58" (horário de Brasília) → ISO 8601. */
+export function dataHoraTcuParaIso(v: string | undefined | null): string | null {
+  if (!v) return null;
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/.exec(v);
+  if (m) return new Date(`${m[3]}-${m[2]}-${m[1]}T${m[4] ?? "00"}:${m[5] ?? "00"}:00-03:00`).toISOString();
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
 function classificar(item: CertidaoTcuItem): FonteConsolidada | null {
@@ -49,9 +61,11 @@ function classificar(item: CertidaoTcuItem): FonteConsolidada | null {
   return null;
 }
 
+/** true = nada consta, false = consta, null = fonte indisponível/indeterminado. */
 export function interpretarSituacao(situacao: string | undefined): boolean | null {
   const s = (situacao ?? "").toUpperCase().replace(/[\s-]+/g, "_");
   if (s.includes("NADA_CONSTA")) return true;
+  if (s.includes("INDISPONIVEL") || s.includes("ERRO") || s.includes("FALHA")) return null;
   if (s.includes("CONSTA")) return false;
   return null;
 }
@@ -60,13 +74,13 @@ export function parseCertidaoConsolidada(resp: CertidaoTcuResponse): ItemConsoli
   const out: ItemConsolidado[] = [];
   for (const item of resp.certidoes ?? []) {
     const fonte = classificar(item);
-    const nadaConsta = interpretarSituacao(item.situacao);
-    if (!fonte || nadaConsta === null) continue;
+    if (!fonte) continue;
     out.push({
       fonte,
-      nadaConsta,
+      nadaConsta: interpretarSituacao(item.situacao),
       descricao: item.observacao || item.descricao || item.tipo || fonte,
-      emitidaEm: item.dataHoraEmissao ?? resp.dataHoraEmissao ?? null,
+      emitidaEm: dataHoraTcuParaIso(item.dataHoraEmissao ?? resp.dataHoraEmissao),
+      linkManual: item.linkConsultaManual ?? null,
     });
   }
   return out;

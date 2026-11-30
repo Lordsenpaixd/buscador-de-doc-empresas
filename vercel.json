@@ -1,8 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "regions": ["gru1"],
-  "functions": {
-    "src/app/api/certidoes/[cnpj]/route.ts": { "maxDuration": 60 }
-  }
+  "regions": ["gru1"]
 }

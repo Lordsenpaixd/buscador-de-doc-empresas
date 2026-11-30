@@ -12,6 +12,13 @@ Buscador e centralizador de documentação de habilitação para **licitações,
 - **Ofícios em PDF** de prorrogação de ARP (Art. 84), de Termo Aditivo (Art. 107) e de aceite de ata.
 - **Dossiê .ZIP** com pastas por grupo de habilitação, relatório de status e LEIA-ME com as pendências.
 
+## No ar
+
+- **App (GitHub Pages):** https://lordsenpaixd.github.io/buscador-de-doc-empresas/
+- **API / versão com servidor (Vercel):** https://doclicita-sigma.vercel.app (health check em [`/api/health`](https://doclicita-sigma.vercel.app/api/health))
+
+O site do Pages usa a API da Vercel. Se ela estiver fora do ar, ele consulta as fontes direto do navegador.
+
 ## Rodando
 
 ```bash
