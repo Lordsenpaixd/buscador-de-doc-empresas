@@ -1,0 +1,227 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// DocLicita — modelo de dados (PostgreSQL) para a fase multiusuário.
+// O MVP atual funciona sem banco: cadastro/sanções vêm das APIs (com cache) e
+// os uploads ficam no IndexedDB do navegador (src/lib/storage/uploads.ts).
+// Para ativar: npm i -D prisma && npm i @prisma/client && npx prisma migrate dev
+// O catálogo `TipoDocumento` é semeado a partir de src/lib/domain/documentos.ts.
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Papel {
+  ADMIN
+  EDITOR
+  LEITOR
+}
+
+enum GrupoHabilitacao {
+  A_JURIDICA            // Art. 66
+  B_FISCAL_TRABALHISTA  // Art. 68
+  C_ECONOMICO_FINANCEIRA // Art. 69
+  D_TECNICA_DECLARACOES // Arts. 63 e 67
+  E_IDONEIDADE          // Art. 91, §4º
+  F_RENOVACAO           // Arts. 84 e 107
+}
+
+enum ModoObtencao {
+  API
+  LINK
+  UPLOAD
+  GERADO
+  CALCULO
+}
+
+enum StatusDocumento {
+  REGULAR
+  PENDENTE
+  IRREGULAR
+  INDISPONIVEL
+}
+
+enum Finalidade {
+  LICITACAO
+  ADITIVO
+  PRORROGACAO_ARP
+}
+
+/// Escritório/consultoria ou a própria empresa licitante (multi-tenant)
+model Organizacao {
+  id        String    @id @default(cuid())
+  nome      String
+  criadoEm  DateTime  @default(now())
+  membros   Membro[]
+  empresas  Empresa[]
+}
+
+model Usuario {
+  id       String   @id @default(cuid())
+  email    String   @unique
+  nome     String
+  membros  Membro[]
+}
+
+model Membro {
+  organizacaoId String
+  usuarioId     String
+  papel         Papel       @default(EDITOR)
+  organizacao   Organizacao @relation(fields: [organizacaoId], references: [id], onDelete: Cascade)
+  usuario       Usuario     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@id([organizacaoId, usuarioId])
+}
+
+/// Snapshot cadastral (BrasilAPI/ReceitaWS) — atualizado a cada consulta
+model Empresa {
+  id                  String    @id @default(cuid())
+  organizacaoId       String
+  cnpj                String    @db.VarChar(14)
+  razaoSocial         String
+  nomeFantasia        String?
+  situacaoCadastral   String
+  naturezaJuridica    String
+  porte               String?
+  capitalSocial       Decimal?  @db.Decimal(18, 2)
+  optanteSimples      Boolean?
+  uf                  String    @db.Char(2)
+  municipio           String
+  codigoIbge          String?
+  dadosBrutos         Json      // payload normalizado completo (tipo Empresa)
+  atualizadoEm        DateTime  @updatedAt
+  organizacao         Organizacao        @relation(fields: [organizacaoId], references: [id], onDelete: Cascade)
+  socios              Socio[]
+  documentos          DocumentoEmpresa[]
+  consultas           ConsultaApi[]
+  balancos            Balanco[]
+  instrumentos        Instrumento[]
+  dossies             Dossie[]
+
+  @@unique([organizacaoId, cnpj])
+  @@index([cnpj])
+}
+
+model Socio {
+  id              String   @id @default(cuid())
+  empresaId       String
+  nome            String
+  qualificacao    String
+  cpfMascarado    String?
+  dataEntrada     DateTime? @db.Date
+  administrador   Boolean  @default(false)
+  empresa         Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+}
+
+/// Catálogo (seed de src/lib/domain/documentos.ts)
+model TipoDocumento {
+  id            String           @id // ex.: "cnd_federal"
+  grupo         GrupoHabilitacao
+  nome          String
+  fundamento    String
+  modo          ModoObtencao
+  validadeDias  Int?
+  obrigatorio   Boolean
+  multiplo      Boolean          @default(false)
+  finalidades   Finalidade[]
+  documentos    DocumentoEmpresa[]
+}
+
+/// Arquivo enviado/emitido (contrato social, certidões emitidas, atestados...)
+model DocumentoEmpresa {
+  id               String          @id @default(cuid())
+  empresaId        String
+  tipoDocumentoId  String
+  nomeArquivo      String
+  mime             String
+  tamanho          Int
+  storageKey       String          // chave no S3/R2/Supabase Storage
+  sha256           String
+  dataEmissao      DateTime?       @db.Date
+  dataValidade     DateTime?       @db.Date
+  categoria        String?         // objeto do atestado, exercício do balanço...
+  origem           String          @default("UPLOAD") // UPLOAD | API | GERADO
+  enviadoPorId     String?
+  criadoEm         DateTime        @default(now())
+  empresa          Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  tipoDocumento    TipoDocumento   @relation(fields: [tipoDocumentoId], references: [id])
+  alertas          AlertaVencimento[]
+
+  @@index([empresaId, tipoDocumentoId])
+  @@index([dataValidade])
+}
+
+/// Log/auditoria das consultas automáticas (prova da regularidade na data)
+model ConsultaApi {
+  id             String          @id @default(cuid())
+  empresaId      String
+  documentoId    String          // ex.: "ceis", "cnd_federal"
+  status         StatusDocumento
+  resumo         String
+  fonte          String
+  validade       DateTime?       @db.Date
+  comprovanteKey String?
+  resposta       Json
+  consultadoEm   DateTime        @default(now())
+  empresa        Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, documentoId, consultadoEm])
+}
+
+model Balanco {
+  id                   String  @id @default(cuid())
+  empresaId            String
+  exercicio            Int
+  ativoCirculante      Decimal @db.Decimal(18, 2)
+  realizavelLongoPrazo Decimal @db.Decimal(18, 2)
+  ativoTotal           Decimal @db.Decimal(18, 2)
+  passivoCirculante    Decimal @db.Decimal(18, 2)
+  passivoNaoCirculante Decimal @db.Decimal(18, 2)
+  patrimonioLiquido    Decimal @db.Decimal(18, 2)
+  empresa              Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, exercicio])
+}
+
+/// Contratos e Atas de Registro de Preços em execução (módulo F)
+model Instrumento {
+  id               String     @id @default(cuid())
+  empresaId        String
+  tipo             String     // CONTRATO | ATA
+  numero           String
+  orgao            String
+  processo         String
+  objeto           String
+  vigenciaInicio   DateTime   @db.Date
+  vigenciaFim      DateTime   @db.Date
+  prorrogacoes     Int        @default(0) // ARP: máximo 1 (Art. 84)
+  limiteVigenciaAnos Int?     // contratos contínuos: até 10 (Art. 107)
+  empresa          Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([vigenciaFim])
+}
+
+model AlertaVencimento {
+  id            String           @id @default(cuid())
+  documentoId   String
+  diasAntes     Int              // 30, 15, 7, 1
+  enviadoEm     DateTime?
+  canal         String           @default("EMAIL")
+  documento     DocumentoEmpresa @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  @@unique([documentoId, diasAntes, canal])
+}
+
+model Dossie {
+  id          String     @id @default(cuid())
+  empresaId   String
+  finalidade  Finalidade
+  storageKey  String
+  resumo      Json       // contagem por status + pendências
+  geradoEm    DateTime   @default(now())
+  empresa     Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+}
